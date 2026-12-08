@@ -25,7 +25,7 @@ jobs:
             version: ${{ steps.read_tag.outputs.tagged_release }}
         steps:
             - name: Checkout
-              uses: actions/checkout@v4
+              uses: actions/checkout@v4.4.0
             - name: Read and output tag (remove 'v' prefix)
               id: read_tag
               shell: python
@@ -50,7 +50,7 @@ jobs:
             run:
                 working-directory: app
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v4.4.0
 
             - name: Install dependencies
               run: dotnet restore

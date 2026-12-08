@@ -23,7 +23,7 @@ jobs:
       raw_tag: ${{ steps.tag_version.outputs.raw_tag  }}
     steps:
     - name: Checkout
-      uses: actions/checkout@v7
+      uses: actions/checkout@v7.0.1
 
     - name: Bump version and push tag
       id: tag_version
@@ -33,7 +33,7 @@ jobs:
 
     - name: Release
       if: ${{ steps.tag_version.outputs.new_tag != '' }}
-      uses: softprops/action-gh-release@v3
+      uses: softprops/action-gh-release@v3.0.5
       with:
         tag_name: ${{ steps.tag_version.outputs.raw_tag }}
         name: Release  ${{ steps.tag_version.outputs.new_tag }}
