@@ -9,7 +9,7 @@ on:
       raw_tag:
         description: "Raw tag"
         value: ${{ jobs.create-release.outputs.raw_tag }}
-        
+
 permissions:
   contents: read
   pull-requests: write
@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   create-release:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       tag: ${{ steps.tag_version.outputs.new_tag }}
       raw_tag: ${{ steps.tag_version.outputs.raw_tag  }}
