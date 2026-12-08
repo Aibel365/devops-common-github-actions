@@ -1,0 +1,188 @@
+
+## Motivation
+# This build artifacts uses the Github Actions permissions to access the nuget feed 
+# and should only build a Docker image target non dependant sections in the Dockerfile.
+# This is to avoid having credentials, and can speed up the building of container images
+# as we do not have to build in a emulator.
+name: .NET Build Artifacts
+
+on:
+  workflow_call:
+    inputs:
+      project:
+        required: true
+        type: string
+        description: Project to build
+
+    outputs:
+      artefact_name:
+        description: Name of artefact, if uploaded.
+        value: ${{ jobs.build-push-cache.outputs.artefact_name }}
+permissions:
+  contents: read
+  
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+      DOTNET_NOLOGO: true
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: .NET Restore
+        run: dotnet restore app
+
+      - name: Build
+        run: dotnet build -c Release --output ./app/build --no-restore ${{ input.PROJECT }}
+
+      - name: Test
+        run: dotnet test -c Release app
+
+      - name: Publish
+        run: dotnet publish  --no-restore --no-build -o /app/publish ${{ input.PROJECT }}
+
+      - name: Set up Docker Buildx
+        id: buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Update version
+        if: ${{ inputs.display_version }}
+        uses: bluwy/substitute-string-action@v2.0.1
+        with:
+          _input-file: "index.html"
+          _output-file: "index.html"
+          _format-key: "%%key%%"
+          vers: ${{inputs.tags}}
+
+      - name: echo file
+        if: ${{ inputs.display_version }}
+        run: cat index.html
+
+      - name: Cache Docker layers
+        uses: actions/cache@v3
+        with:
+          path: /tmp/.buildx-cache
+          key: ${{ runner.os }}-buildx-${{ inputs.repository }}-${{ hashFiles(inputs.hash_files_template) }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-buildx-${{ inputs.repository }}-${{ hashFiles(inputs.hash_files_template) }}
+            ${{ runner.os }}-buildx-${{ inputs.repository }}
+
+      - name: Parse image names
+        id: parse_image_names
+        shell: bash
+        if: env.has_registries
+        env:
+          REGISTRIES: ${{secrets.REGISTRY_SERVER_URLS}}
+          REPOSITORY: ${{ inputs.repository }}
+        run: |
+          SAVEIFS=$IFS
+          IFS=$'\n'
+          registries=(${REGISTRIES})
+          IFS=$SAVEIFS
+
+          images=""
+
+          for i in "${!registries[@]}"; do
+            echo "parsing registry ${registries[i]}"
+            images+="${registries[i]}/${REPOSITORY},"
+          done
+
+          echo "images=${images%?}" >> $GITHUB_OUTPUT
+          echo -e "Images: ${images%?}"
+
+      - name: Check parsed images
+        if: env.has_registries
+        env:
+          images: ${{steps.parse_image_names.outputs.images }}
+        run: |
+          echo $images
+          echo -e $images
+
+      - name: Docker meta
+        id: meta
+        uses: docker/metadata-action@v5
+        if: inputs.push
+        with:
+          images: "${{ steps.parse_image_names.outputs.images }}${{inputs.use_dockerhub && format('{0}/{1}',secrets.DOCKERHUB_ORG,inputs.repository) ||''}}"
+          tags: |
+            type=raw,value=${{inputs.tags}},enable=true,priority=200
+          flavor: |
+            latest=false
+            prefix=
+            suffix=
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Login registries
+        if: env.has_registries
+        shell: bash
+        env:
+          REGISTRIES: ${{secrets.REGISTRY_SERVER_URLS}}
+          USERNAMES: ${{secrets.REGISTRY_USERNAMES}}
+          PASSWORDS: ${{secrets.REGISTRY_PASSWORDS}}
+        run: |
+          IFS=$'\n'
+          registries=(${REGISTRIES})
+          usernames=(${USERNAMES})
+          passwords=(${PASSWORDS})
+          for i in "${!registries[@]}"; do
+            echo "Log in for registry ${registries[i]}"
+            echo "${passwords[i]}" | docker login "${registries[i]}" -u "${usernames[i]}" --password-stdin
+          done
+
+      - name: Login Dockerhub
+        uses: docker/login-action@v3
+        if: inputs.use_dockerhub && inputs.push
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_PASSWORD }}
+
+      ### Build (and potentially push) image ###
+
+      - name: Build and Push image
+        uses: docker/build-push-action@v5
+        with:
+          context: ./app
+          file: ./app/Dockerfile
+          builder: ${{ steps.buildx.outputs.name }}
+          build-args: ${{ inputs.build_args }}
+          target: final
+          push: ${{ inputs.push }}
+          tags: ${{ steps.meta.outputs.tags }}
+          secrets: ${{ secrets.DOCKER_SECRETS }}
+          cache-from: type=local,src=/tmp/.buildx-cache
+          provenance: false
+          # Note the mode=max here
+          # More: https://github.com/moby/buildkit#--export-cache-options
+          # And: https://github.com/docker/buildx#--cache-tonametypetypekeyvalue
+          cache-to: type=local,mode=max,dest=/tmp/.buildx-cache-new
+          outputs: ${{ inputs.upload_artefact && format('type=docker,dest=/tmp/{0}', inputs.repository) || null}}
+
+      - name: Upload artifact
+        if: inputs.upload_artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.repository }}-${{ hashFiles(inputs.hash_files_template) }}-${{ github.sha }}-${{ inputs.target }}
+          path: /tmp/${{ inputs.repository }}
+          retention-days: 1
+
+      # Currently, cache entries are not removed using local cache: https://github.com/docker/build-push-action/issues/252
+      # Clean and move in new cache, in order to keep cache size small (avoid build crashing because of exceeding max docker cache size)
+      # Can later on opt for github actions (https://github.com/docker/build-push-action/blob/master/docs/advanced/cache.md#github-cache)
+      #   but it is currently experimental.
+      - name: Move buildx cache
+        run: |
+          rm -rf /tmp/.buildx-cache
+          mv /tmp/.buildx-cache-new /tmp/.buildx-cache
+
+      - name: Set outputs
+        id: set_outputs
+        if: inputs.upload_artefact
+        run: |
+          echo "artefact_name=${{ inputs.repository }}-${{ hashFiles(inputs.hash_files_template) }}-${{ github.sha }}-${{ inputs.target }}" >> $GITHUB_OUTPUT
