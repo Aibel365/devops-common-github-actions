@@ -11,7 +11,7 @@ on:
         value: ${{ jobs.create-release.outputs.raw_tag }}
 
 permissions:
-  contents: read
+  contents: write
   pull-requests: write
   issues: write
 
