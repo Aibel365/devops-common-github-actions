@@ -1,0 +1,68 @@
+name: AUTO Tag Push (after release)
+
+on:
+  workflow_call:
+  
+permissions:
+    id-token: write
+    contents: write
+
+jobs:
+
+    release:
+        uses: AibelDevs/action-toolbox/.github/workflows/default-tool-release.yaml@csharp_workflows
+        secrets:
+            SOURCE_KEY: ${{ secrets.SSH_PRIVATE_KEY_SOURCE }}
+            CONTAINER_REGISTRY_URL: ${{ secrets.CONTAINER_REGISTRY_ACR_URL }}
+            CONTAINER_REGISTRY_USERNAME: ${{ secrets.CONTAINER_REGISTRY_ACR_USERNAME }}
+            CONTAINER_REGISTRY_PASSWORD: ${{ secrets.CONTAINER_REGISTRY_ACR_PASSWORD }}
+            GITOPS_KEY: ${{ secrets.SSH_PRIVATE_KEY_GITOPS }}
+
+    read_tag:
+        runs-on: ubuntu-latest
+        needs: release
+        outputs:
+            version: ${{ steps.read_tag.outputs.tagged_release }}
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v4
+            - name: Read and output tag (remove 'v' prefix)
+              id: read_tag
+              shell: python
+              run: |
+                  import os
+                  def set_output(name, value):
+                    with open(os.environ['GITHUB_OUTPUT'], 'a') as fh:
+                        print(f'{name}={value}', file=fh)
+                  tag = os.getenv('GITHUB_REF').split('/')[-1]
+                  if tag.startswith('v'):
+                      tag = tag[1:]
+                  print(f"{tag=}")
+                  set_output('tagged_release', tag)
+
+    toolpool-common-data:
+        runs-on: ubuntu-latest
+        needs: read_tag
+        if: needs.read_tag.outputs.version != ''
+        env:
+            package_name: ToolpoolCommon.Core
+        defaults:
+            run:
+                working-directory: app
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Install dependencies
+              run: dotnet restore
+
+            - name: Build
+              run: dotnet build -c Release ${{env.package_name}} --no-restore
+
+            - name: Test
+              run: dotnet test --no-restore --verbosity quiet
+
+            - name: Package Nuget
+              run: dotnet pack -c Release --output . --include-source --include-symbols  --no-build -p:PackageVersion=${{needs.read_tag.outputs.version}} ${{env.package_name}}
+
+            - name: Push
+              run: dotnet nuget push ${{env.package_name}}.${{needs.read_tag.outputs.version}}.nupkg --api-key ${{ secrets.AIBEL_PACKAGES_WRITE_TOKEN }} --source "github" --skip-duplicate
