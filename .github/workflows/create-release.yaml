@@ -2,7 +2,14 @@ name: Create Release
 
 on:
   workflow_call:
-  
+    outputs:
+      tag:
+        description: "New tag (e.g. v1.2.3)"
+        value: ${{ jobs.create-release.outputs.tag }}
+      raw_tag:
+        description: "Raw tag"
+        value: ${{ jobs.create-release.outputs.raw_tag }}
+        
 permissions:
   contents: read
   pull-requests: write
