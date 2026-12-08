@@ -1,0 +1,39 @@
+name: Create Release
+
+on:
+  workflow_call:
+  
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  create-release:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag_version.outputs.new_tag }}
+      raw_tag: ${{ steps.tag_version.outputs.raw_tag  }}
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+
+    - name: Bump version and push tag
+      id: tag_version
+      uses: Aibel365/devops-common-github-actions/generate-release-tag-action@main
+      with:
+        github_token: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Release
+      if: ${{ steps.tag_version.outputs.new_tag != '' }}
+      uses: softprops/action-gh-release@v3
+      with:
+        tag_name: ${{ steps.tag_version.outputs.raw_tag }}
+        name: Release  ${{ steps.tag_version.outputs.new_tag }}
+        generate_release_notes: true
+
+    - name: Check Output Parameters
+      if: ${{ steps.tag_version.outputs.new_tag != '' }}
+      run: |
+        echo "Tag: ${{ steps.release.outputs.new_tag }}"
+        echo "Version: ${{ steps.release.outputs.new_version }}"
