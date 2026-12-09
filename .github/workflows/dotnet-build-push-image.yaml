@@ -93,13 +93,13 @@ jobs:
         run: dotnet restore app
 
       - name: Build
-        run: dotnet build -c Release --output ./app/build --no-restore ${{ inputs.project }}
+        run: dotnet build -c Release --no-restore ${{ inputs.project }}
 
       - name: Test
         run: dotnet test -c Release app
 
       - name: Publish
-        run: dotnet publish  --no-restore --no-build -o /app/publish ${{ inputs.project }}
+        run: dotnet publish  --no-restore --no-build --property:PublishDir=/app/publish ${{ inputs.project }}
 
       - name: Set up Docker Buildx
         id: buildx
