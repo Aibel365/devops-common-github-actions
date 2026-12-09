@@ -188,12 +188,6 @@ jobs:
             echo "${passwords[i]}" | docker login "${registries[i]}" -u "${usernames[i]}" --password-stdin
           done
 
-      - name: Login Dockerhub
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_PASSWORD }}
-
       ### Build (and potentially push) image ###
 
       - name: Build and Push image
