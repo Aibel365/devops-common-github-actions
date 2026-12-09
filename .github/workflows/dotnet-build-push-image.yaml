@@ -206,7 +206,7 @@ jobs:
           builder: ${{ steps.buildx.outputs.name }}
           build-args: ${{ inputs.build_args }}
           target: final
-          push: ${{ inputs.push }}
+          push: true
           tags: ${{ steps.meta.outputs.tags }}
           secrets: ${{ secrets.DOCKER_SECRETS }}
           cache-from: type=local,src=/tmp/.buildx-cache
