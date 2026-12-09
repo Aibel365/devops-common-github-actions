@@ -42,7 +42,28 @@ on:
         required: false
         type: boolean
         default: false
-
+    secrets:
+      REGISTRY_SERVER_URLS:
+        required: false
+        description: Server URLs of docker image repository, as newline delimited string. Required if pushing to registry.
+      REGISTRY_USERNAMES:
+        required: false
+        description: Usernames to login onto docker image repository, as newline delimited string. Required if pushing to registry.
+      REGISTRY_PASSWORDS:
+        required: false
+        description: Passwords to login onto docker image repository, as newline delimited string. Required if pushing to registry.
+      DOCKERHUB_ORG:
+        required: false
+        description: Dockerhub org to prefix repository with, if login with dockerhub.
+      DOCKERHUB_USERNAME:
+        required: false
+        description: Dockerhub username, if login with dockerhub.
+      DOCKERHUB_PASSWORD:
+        required: false
+        description: Dockerhub password, if login with dockerhub.
+      DOCKER_SECRETS:
+        required: false
+        description: Docker (BuildKit) secrets to pass to docker during build.
     outputs:
       artefact_name:
         description: Name of artefact, if uploaded.
