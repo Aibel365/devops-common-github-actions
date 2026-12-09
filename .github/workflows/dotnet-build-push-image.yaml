@@ -80,6 +80,7 @@ jobs:
       DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: 1
       LC_ALL: en_US.UTF-8
       LANG: en_US.UTF-8
+      has_registries: secrets.REGISTRY_SERVER_URLS
 
     steps:
       - uses: actions/checkout@v7
