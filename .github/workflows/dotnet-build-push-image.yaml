@@ -21,7 +21,7 @@ on:
         required: true
         type: string
         description: Name of the repository
-      hash_file_template:
+      hash_files_template:
         required: true
         type: string
         description: Cache identifier
