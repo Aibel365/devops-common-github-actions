@@ -20,7 +20,7 @@ jobs:
 
         - name: Bump version and push tag
           id: tag_version
-          uses: Aibel365/devops-common-github-actions/generate-release-tag-action@main
+          uses: ./.github/workflows/generate-release-tag-action@main
           with:
             github_token: ${{ secrets.GITHUB_TOKEN }}          
 
