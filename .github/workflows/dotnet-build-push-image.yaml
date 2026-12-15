@@ -100,7 +100,7 @@ jobs:
         run: dotnet test -c Release app
 
       - name: Publish
-        run: dotnet publish  --no-restore --no-build --property:PublishDir=./publish ${{ inputs.project }}
+        run: dotnet publish -c Release --no-restore --no-build --property:PublishDir=./publish ${{ inputs.project }}
 
       - name: Set up Docker Buildx
         id: buildx
@@ -202,8 +202,9 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           secrets: ${{ secrets.DOCKER_SECRETS }}
-          no-cache: true
+          cache-from: type=local,src=/tmp/.buildx-cache
           provenance: false
+          cache-to: type=local,mode=max,dest=/tmp/.buildx-cache-new
           # Note the mode=max here
           # More: https://github.com/moby/buildkit#--export-cache-options
           # And: https://github.com/docker/buildx#--cache-tonametypetypekeyvalue
